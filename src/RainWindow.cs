@@ -178,16 +178,6 @@ namespace ElizabethDesktopPet
             ElizabethArt.PlaceModel(placement, pose);
             coatMask.Transform(placement);
             visibleRain.Exclude(coatMask);
-            if (CoatOutline.ProjectWings(pose))
-            {
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    coatMask.Reset();
-                    CoatOutline.TraceWing(coatMask, pose, side, true);
-                    coatMask.Transform(placement);
-                    visibleRain.Exclude(coatMask);
-                }
-            }
             if (pose.Headwear != Headwear.None)
                 petArt.Hats.ExcludeFromRain(visibleRain, placement, pose);
 
@@ -212,7 +202,7 @@ namespace ElizabethDesktopPet
                    pose.Pickup == previous.Pickup && pose.WalkDirection == previous.WalkDirection &&
                    pose.Stride == previous.Stride && pose.StepPhase == previous.StepPhase && pose.Running == previous.Running &&
                    pose.Umbrella == previous.Umbrella && pose.UmbrellaShake == previous.UmbrellaShake && pose.Settings == previous.Settings && pose.Placard == previous.Placard &&
-                   pose.Headwear == previous.Headwear && pose.KatsuraYaw == previous.KatsuraYaw && pose.KatsuraTailLag == previous.KatsuraTailLag &&
+                   pose.Headwear == previous.Headwear &&
                    pose.HeadwearSwing == previous.HeadwearSwing &&
                    pose.HeadwearBounce == previous.HeadwearBounce;
         }

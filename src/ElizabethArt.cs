@@ -108,8 +108,7 @@ namespace ElizabethDesktopPet
 
             int side = pose.PlacardLeft ? -1 : 1;
             int farFoot = pose.BodyTurn > 0 ? 1 : -1;
-            bool projected = CoatOutline.ProjectWings(pose);
-            bool shaftInFront = projected ? CoatOutline.WingInFront(pose, -1) : pose.BodyTurn > 0;
+            bool shaftInFront = pose.BodyTurn > 0;
             bool canopyInFront = shaftInFront || pose.Headwear == Headwear.Gintoki || pose.Headwear == Headwear.Katsura;
             if (pose.Umbrella)
             {
@@ -134,51 +133,24 @@ namespace ElizabethDesktopPet
             if (pose.Headwear == Headwear.Katsura)
                 sleeves = sleeveMask ?? (sleeveMask = new GraphicsPath());
 
-            if (projected)
-                DrawProjectedWings(canvas, pose, false);
             DrawCoat(canvas, pose, side, sleeves);
 
-            bool katsura = pose.Headwear == Headwear.Katsura;
             float yaw = 0.70f * pose.Turn;
-            if (katsura)
-                yaw = pose.KatsuraYaw;
-            bool faceVisible = !katsura || Math.Abs(yaw) < Math.PI * 0.89;
-            if (faceVisible)
-            {
-                if (!katsura || Math.Cos(yaw - 0.43f) > 0.04)
-                    DrawEye(canvas, yaw - 0.43f, pose);
-                if (!katsura || Math.Cos(yaw + 0.43f) > 0.04)
-                    DrawEye(canvas, yaw + 0.43f, pose);
-                if (katsura)
-                    DrawBill(canvas, yaw, pose);
-            }
-
+            DrawEye(canvas, yaw - 0.43f, pose);
+            DrawEye(canvas, yaw + 0.43f, pose);
             if (sleeves != null)
                 Hats.DrawKatsuraCurtain(canvas, pose, sleeves);
-            if (projected)
-            {
-                if (pose.Umbrella && shaftInFront)
-                    umbrella.DrawShaft(canvas);
-                GraphicsState wingLayer = canvas.Save();
-                Hats.ClipBehindKatsuraCurtain(canvas);
-                DrawProjectedWings(canvas, pose, true);
-                canvas.Restore(wingLayer);
-                if (pose.Umbrella && shaftInFront)
-                    umbrella.DrawHandle(canvas);
-            }
             if (pose.Headwear != Headwear.None)
                 Hats.Draw(canvas, pose);
-            if (!katsura)
-                DrawBill(canvas, yaw, pose);
+            DrawBill(canvas, yaw, pose);
 
             if (pose.Umbrella)
             {
-                if (shaftInFront && !projected)
+                if (shaftInFront)
                     umbrella.DrawShaft(canvas);
                 if (canopyInFront)
                     umbrella.DrawCanopy(canvas);
-                if (!projected)
-                    umbrella.DrawHandle(canvas);
+                umbrella.DrawHandle(canvas);
             }
             else if (pose.Settings)
             {
@@ -366,36 +338,12 @@ namespace ElizabethDesktopPet
             canvas.DrawLine(sleepyLine, x - width + 0.6f, lid, x + width - 0.6f, lid);
         }
 
-        private void DrawProjectedWings(Graphics canvas, Pose pose, bool front)
-        {
-            for (int side = -1; side <= 1; side += 2)
-            {
-                if (CoatOutline.WingInFront(pose, side) != front)
-                    continue;
-                shade.Reset();
-                CoatOutline.TraceWing(shade, pose, side, true);
-                canvas.FillPath(coat, shade);
-                shade.Reset();
-                CoatOutline.TraceWing(shade, pose, side, false);
-                canvas.DrawPath(outline, shade);
-                if (pose.Umbrella && side < 0 && !front)
-                    umbrella.DrawHandle(canvas);
-            }
-        }
-
         private void DrawBill(Graphics canvas, float yaw, Pose pose)
         {
             GraphicsState face = canvas.Save();
             canvas.TranslateTransform(155 + 5 * pose.Turn + 83 * (float)Math.Sin(yaw), 0);
             canvas.ScaleTransform(1 - 0.18f * Math.Abs(pose.Turn), 1);
             canvas.TranslateTransform(-155, 0);
-            if (pose.Headwear == Headwear.Katsura && Math.Abs(yaw) > Math.PI / 2)
-            {
-                // Seen from behind, only the lip beyond the facial outline is visible.
-                float rear = Math.Min(1, ((float)Math.Abs(yaw) - (float)Math.PI / 2) / 0.66f);
-                float edge = 155 + Math.Sign(yaw) * (-50 + 75 * rear);
-                canvas.IntersectClip(new RectangleF(yaw > 0 ? edge : edge - 120, 74, 120, 80));
-            }
             canvas.FillEllipse(fold, 109, 108, 96, 31);
             canvas.FillPath(bill, billShape);
             canvas.FillPath(ochre, lowerBill);

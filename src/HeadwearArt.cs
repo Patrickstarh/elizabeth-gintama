@@ -141,11 +141,6 @@ namespace ElizabethDesktopPet
             Katsura.DrawCurtain(canvas, pose, sleeves);
         }
 
-        internal void ClipBehindKatsuraCurtain(Graphics canvas)
-        {
-            Katsura.ClipBehindCurtain(canvas);
-        }
-
         private void PrepareHair(float turn)
         {
             if (preparedTurn == turn)

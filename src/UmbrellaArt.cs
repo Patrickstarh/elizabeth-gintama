@@ -38,13 +38,6 @@ namespace ElizabethDesktopPet
         private float clearance = float.NaN;
         private bool enlargedCanopy;
 
-        internal static float GripX(Pose pose)
-        {
-            if (pose.Headwear != Headwear.Katsura)
-                return WristX;
-            return 155 - 108 * (float)Math.Cos(pose.KatsuraYaw) + 123 * (float)Math.Sin(pose.KatsuraYaw);
-        }
-
         internal static float GripY(Pose pose) { return WristY + 4 * pose.Sway; }
 
         internal void SetPose(Pose pose)
@@ -166,18 +159,7 @@ namespace ElizabethDesktopPet
         {
             frame.Reset();
             float step = pose.Stride * (float)Math.Sin(pose.StepPhase * 2 * Math.PI);
-            float x = GripX(pose);
-            frame.Translate(x, GripY(pose));
-            if (pose.Headwear == Headwear.Katsura)
-            {
-                // Keep the rigid shaft aimed over the crown as the hand turns.
-                float height = WristY - TipY + HeadwearArt.UmbrellaClearance(pose.Headwear, pose.Sway);
-                double dx = TipX - WristX;
-                double length = Math.Sqrt(dx * dx + height * height);
-                double crownX = TipX + 46 * Math.Max(0, Math.Sin(pose.KatsuraYaw));
-                double target = Math.Asin((crownX - x) / length);
-                frame.Rotate((float)((target - Math.Atan2(dx, height)) * 180 / Math.PI));
-            }
+            frame.Translate(WristX, GripY(pose));
             float shake = 7 * (float)(Math.Sin(Math.PI * pose.UmbrellaShake) * Math.Sin(5 * Math.PI * pose.UmbrellaShake));
             frame.Rotate(1.5f * pose.BodyTurn + 4 * pose.Sway + (pose.Running ? 1.6f : 0.8f) * step + shake);
             frame.Translate(-WristX, -WristY);

@@ -6,7 +6,7 @@ namespace ElizabethDesktopPet
 {
     internal sealed class KatsuraHair : IDisposable
     {
-        // Set to true to restore the Katsura costume and its placard.
+        // Controls whether the Katsura costume appears on the settings placard.
         internal static readonly bool Enabled = false;
 
         private const double HalfTurn = Math.PI;
@@ -24,7 +24,6 @@ namespace ElizabethDesktopPet
         private readonly GraphicsPath frontLimit = new GraphicsPath();
         private readonly GraphicsPath capEdge = new GraphicsPath();
         private readonly GraphicsPath highlight = new GraphicsPath();
-        private readonly GraphicsPath returningHighlight = new GraphicsPath();
         private readonly GraphicsPath bangs = new GraphicsPath();
         private readonly GraphicsPath bangsEdge = new GraphicsPath();
         private readonly GraphicsPath locks = new GraphicsPath();
@@ -32,9 +31,7 @@ namespace ElizabethDesktopPet
         private readonly GraphicsPath curtainEdge = new GraphicsPath();
         private readonly GraphicsPath panelEdge = new GraphicsPath();
         private readonly GraphicsPath rainMask = new GraphicsPath();
-        private readonly GraphicsPath sleeveOpenings = new GraphicsPath();
         private readonly Region sheenMask = new Region();
-        private readonly Region visibleSleeves = new Region();
         private readonly GraphicsPath tipShade = CreateShade(197, 212, 194);
         private readonly Pen ink = new Pen(Color.FromArgb(18, 16, 20), 2.95f) { LineJoin = LineJoin.Round };
         private readonly SolidBrush topColor = new SolidBrush(Color.FromArgb(49, 46, 51));
@@ -42,15 +39,13 @@ namespace ElizabethDesktopPet
         private readonly SolidBrush tipColor = new SolidBrush(Color.FromArgb(27, 25, 30));
         private readonly SolidBrush highlightColor = new SolidBrush(Color.FromArgb(112, 109, 117));
 
-        private float preparedYaw = float.NaN;
+        private float preparedTurn = float.NaN;
         private float preparedSwing;
         private float preparedBounce;
         private float center;
         private float tailSwing;
         private float tailBounce;
-        private float tailLag;
         private float sideDepth;
-        private float backDepth;
         private float horizontalTurn;
         private double opening;
         private double yaw;
@@ -65,7 +60,7 @@ namespace ElizabethDesktopPet
 
             GraphicsState layer = canvas.Save();
             if (sleeves != null && sleeves.PointCount > 0)
-                ClipSleeves(canvas, sleeves);
+                canvas.SetClip(sleeves, CombineMode.Exclude);
             canvas.FillPath(curtainColor, curtain);
             GraphicsState inside = canvas.Save();
             canvas.SetClip(curtain, CombineMode.Intersect);
@@ -76,33 +71,6 @@ namespace ElizabethDesktopPet
                 canvas.SetClip(locks, CombineMode.Exclude);
             canvas.DrawPath(ink, curtainEdge);
             canvas.Restore(layer);
-        }
-
-        internal void ClipBehindCurtain(Graphics canvas)
-        {
-            if (curtain.PointCount > 0)
-                canvas.SetClip(curtain, CombineMode.Exclude);
-        }
-
-        private void ClipSleeves(Graphics canvas, GraphicsPath sleeves)
-        {
-            if (backDepth == 0)
-            {
-                canvas.SetClip(sleeves, CombineMode.Exclude);
-                return;
-            }
-
-            RectangleF arms = sleeves.GetBounds();
-            float radius = 142 - 131 * backDepth;
-            float y = arms.Bottom - 9;
-            sleeveOpenings.Reset();
-            sleeveOpenings.AddEllipse(arms.Left + 4 - radius, y - radius, 2 * radius, 2 * radius);
-            sleeveOpenings.AddEllipse(arms.Right - 4 - radius, y - radius, 2 * radius, 2 * radius);
-            sleeveOpenings.FillMode = FillMode.Winding;
-            visibleSleeves.MakeEmpty();
-            visibleSleeves.Union(sleeves);
-            visibleSleeves.Intersect(sleeveOpenings);
-            canvas.ExcludeClip(visibleSleeves);
         }
 
         internal void DrawFront(Graphics canvas, Pose pose)
@@ -141,11 +109,6 @@ namespace ElizabethDesktopPet
             float arcVisibility = Smooth((float)((Math.Abs(yaw) - 0.18) / 1.13));
             highlightColor.Color = Color.FromArgb((int)(106 + 149 * arcVisibility), 107, 104, 113);
             canvas.FillPath(highlightColor, highlight);
-            if (backDepth > 0)
-            {
-                highlightColor.Color = Color.FromArgb((int)(85 * backDepth * backDepth * backDepth), 107, 104, 113);
-                canvas.FillPath(highlightColor, returningHighlight);
-            }
             canvas.Restore(inCap);
             canvas.DrawPath(ink, capEdge);
 
@@ -172,17 +135,16 @@ namespace ElizabethDesktopPet
 
         private void Prepare(Pose pose)
         {
-            if (preparedYaw == pose.KatsuraYaw && tailLag == pose.KatsuraTailLag && preparedSwing == pose.HeadwearSwing && preparedBounce == pose.HeadwearBounce)
+            if (preparedTurn == pose.Turn && preparedSwing == pose.HeadwearSwing && preparedBounce == pose.HeadwearBounce)
                 return;
 
-            preparedYaw = pose.KatsuraYaw;
+            preparedTurn = pose.Turn;
             preparedSwing = pose.HeadwearSwing;
             preparedBounce = pose.HeadwearBounce;
-            tailLag = pose.KatsuraTailLag;
-            yaw = pose.KatsuraYaw;
+            // Follow the shared face turn; the wig just projects its own shape.
+            yaw = 0.70 * pose.Turn;
             horizontalTurn = (float)Math.Sin(yaw);
             sideDepth = Smooth((float)(Math.Abs(yaw) / QuarterTurn));
-            backDepth = Smooth((float)((Math.Abs(yaw) - 1.64) / (HalfTurn - 1.64)));
             center = 155 - 8 * horizontalTurn;
             opening = 0.94 + 0.13 * sideDepth;
             tailSwing = 5 * pose.HeadwearSwing;
@@ -235,22 +197,21 @@ namespace ElizabethDesktopPet
 
             cap.Reset();
             cap.AddPath(capEdge, false);
-            cap.AddBezier(right, new PointF(center + 67, 34 + 8 * backDepth), new PointF(center - 67, 34 + 8 * backDepth), left);
+            cap.AddBezier(right, new PointF(center + 67, 34), new PointF(center - 67, 34), left);
             cap.CloseFigure();
 
             float depth = Math.Abs(horizontalTurn);
             float thickness = 5 + 7 * sideDepth;
-            float leftX = left.X + 8 + 17 * backDepth - 10 * Math.Max(0, horizontalTurn);
-            float rightX = right.X - 9 - 17 * backDepth + 10 * Math.Max(0, -horizontalTurn);
-            float rearView = Smooth((float)((Math.Abs(yaw) - QuarterTurn) / 0.9));
-            float slope = 35 * horizontalTurn * (1 - 0.86f * rearView);
+            float leftX = left.X + 8 - 10 * Math.Max(0, horizontalTurn);
+            float rightX = right.X - 9 + 10 * Math.Max(0, -horizontalTurn);
+            float slope = 35 * horizontalTurn;
             float leftY = -6 + 15 * depth + slope;
             float rightY = -6 + 15 * depth - slope;
             var start = new PointF(leftX, leftY);
             var end = new PointF(rightX, rightY);
             var endLow = new PointF(rightX - 2, rightY + thickness * 0.17f);
             var startLow = new PointF(leftX + 2, leftY + thickness * 0.17f);
-            float bend = 14 + 19 * depth + 46 * rearView;
+            float bend = 14 + 19 * depth;
 
             highlight.Reset();
             highlight.AddBezier(start, new PointF(center - 55, bend + 10 * horizontalTurn),
@@ -260,16 +221,6 @@ namespace ElizabethDesktopPet
                                 new PointF(center - 64, bend + thickness + 10 * horizontalTurn), startLow);
             highlight.CloseFigure();
 
-            returningHighlight.Reset();
-            if (backDepth > 0)
-            {
-                returningHighlight.AddBezier(startLow, new PointF(leftX + 4, -32),
-                                              new PointF(rightX - 4, -32), endLow);
-                returningHighlight.AddLine(endLow, end);
-                returningHighlight.AddBezier(end, new PointF(rightX - 3, -39),
-                                              new PointF(leftX + 3, -39), start);
-                returningHighlight.CloseFigure();
-            }
         }
 
         private void BuildCurtainPanel(double from, double to)
@@ -385,7 +336,7 @@ namespace ElizabethDesktopPet
                           * sideDepth;
             double facing = Math.Cos(heading + yaw);
             double distance = (Math.Acos(Math.Cos(heading)) - opening - 0.04) / 0.62;
-            double setback = Math.Exp(-distance * distance) * depth * Math.Abs(facing) * (1 + 0.8 * backDepth) * Math.Sin(heading);
+            double setback = Math.Exp(-distance * distance) * depth * Math.Abs(facing) * Math.Sin(heading);
             return ShellPoint(heading + setback, y);
         }
 
@@ -400,12 +351,11 @@ namespace ElizabethDesktopPet
         {
             float fall = Math.Max(0, Math.Min(1, (y - BrimHeight) / 172));
             float fullness = (float)Math.Sin(Math.PI * fall);
-            float radius = CrownRadius + (10 - 7 * sideDepth + 19 * backDepth) * fullness +
-                           6 * backDepth * fall - (4 - 8 * backDepth) * fall * fall;
+            float radius = CrownRadius + (10 - 7 * sideDepth) * fullness - 4 * fall * fall;
             float midpoint = center - horizontalTurn * (8 * fall + 4 * fullness) + tailSwing * fall;
             // The forward edge of the back panel slopes away from the cheek.
             double sweep = Math.Sin(heading) * sideDepth * fall * 0.09;
-            float x = midpoint + radius * (float)Math.Sin(heading + yaw + sweep + tailLag * fall * fall * Math.Cos(heading + yaw) * Math.Cos(heading + yaw));
+            float x = midpoint + radius * (float)Math.Sin(heading + yaw + sweep);
             return new PointF(x, y + tailBounce * fall);
         }
 
@@ -433,7 +383,7 @@ namespace ElizabethDesktopPet
             PointF tip = ShellPoint(tipAngle, length);
             PointF inside = left ? end : start;
             PointF outside = left ? start : end;
-            float profile = (float)Math.Abs(horizontalTurn) * sideDepth * Smooth((2.70f - (float)Math.Abs(yaw)) / 1.13f);
+            float profile = (float)Math.Abs(horizontalTurn) * sideDepth;
             float direction = (left ? 1 : -1) * profile * Smooth((float)((to - from) / fullSpan));
             // In profile the strand runs forward down the cheek. Its back
             // edge leaves the curtain at cheek height and tapers below the arm.
@@ -515,8 +465,6 @@ namespace ElizabethDesktopPet
             ink.Dispose();
             tipShade.Dispose();
             sheenMask.Dispose();
-            visibleSleeves.Dispose();
-            sleeveOpenings.Dispose();
             rainMask.Dispose();
             panelEdge.Dispose();
             curtainEdge.Dispose();
@@ -524,7 +472,6 @@ namespace ElizabethDesktopPet
             locks.Dispose();
             bangsEdge.Dispose();
             bangs.Dispose();
-            returningHighlight.Dispose();
             highlight.Dispose();
             frontLimit.Dispose();
             capEdge.Dispose();

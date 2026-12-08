@@ -286,7 +286,7 @@ namespace ElizabethDesktopPet
             const double lead = QuietTick / 1000.0 + 0.05;
             bool quiet = !pointerDown && !settingsOpen && !umbrella && !animation.IsPlaying(now) &&
                          renderedPose.Turn == 0 && renderedPose.BodyTurn == 0 && renderedPose.Pickup == 0 &&
-                         renderedPose.KatsuraYaw == 0 && renderedPose.KatsuraTailLag == 0 && renderedPose.HeadwearSwing == 0 && renderedPose.HeadwearBounce == 0 &&
+                         renderedPose.HeadwearSwing == 0 && renderedPose.HeadwearBounce == 0 &&
                          !walk.IsReturningToCorner && (!autoWalk || !walk.WalkWithin(now, lead)) &&
                          !PetAnimation.BlinkWithin(now, lead);
             SetTickInterval(quiet ? QuietTick : ActiveTick);
@@ -676,8 +676,6 @@ namespace ElizabethDesktopPet
                                          walk.IsSprinting(now), walk.Stride);
             pose.Umbrella = umbrella && !settingsOpen && pose.PlacardText == null;
             pose.Headwear = headwear;
-            float heading = settingsOpen || pointerDown || animation.IsPlaying(now) ? 0 : walk.TravelAngle;
-            animation.AnimateKatsuraTurn(ref pose, now, heading);
             if (!pointerDown && !settingsOpen && !animation.IsPlaying(now))
                 PetAnimation.Doze(ref pose, walk.DozingFor(now));
             animation.AnimateHeadwear(ref pose, now);

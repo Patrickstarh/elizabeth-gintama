@@ -24,8 +24,6 @@ namespace ElizabethDesktopPet
         internal bool Umbrella;
         internal bool Settings;
         internal Headwear Headwear;
-        internal float KatsuraYaw;
-        internal float KatsuraTailLag;
         internal float HeadwearSwing;
         internal float HeadwearBounce;
         internal float Placard;
@@ -45,7 +43,7 @@ namespace ElizabethDesktopPet
                    Dancing == other.Dancing && DanceAirborne == other.DanceAirborne &&
                    LeftStep.SameAs(other.LeftStep) && RightStep.SameAs(other.RightStep) &&
                    Running == other.Running && Umbrella == other.Umbrella && Settings == other.Settings && Headwear == other.Headwear &&
-                   KatsuraYaw == other.KatsuraYaw && KatsuraTailLag == other.KatsuraTailLag && HeadwearSwing == other.HeadwearSwing && HeadwearBounce == other.HeadwearBounce &&
+                   HeadwearSwing == other.HeadwearSwing && HeadwearBounce == other.HeadwearBounce &&
                    Placard == other.Placard && PlacardLeft == other.PlacardLeft && PlacardIndex == other.PlacardIndex &&
                    PlacardLanguage == other.PlacardLanguage && PlacardText == other.PlacardText &&
                    Sleep == other.Sleep && SleepPhase == other.SleepPhase && UmbrellaShake == other.UmbrellaShake;
@@ -132,9 +130,6 @@ namespace ElizabethDesktopPet
         private double headwearTime;
         private float headwearSwing;
         private float headwearBounce;
-        private float katsuraYaw;
-        private float tailLag;
-        private double katsuraTurnTime;
 
         internal void PlaySign(double now, int index, bool left, PlacardLanguage language, string text = null)
         {
@@ -162,46 +157,6 @@ namespace ElizabethDesktopPet
             pose.Squash += settled * (0.033f + (float)Math.Round(0.013 * Math.Sin(elapsed * 2), 3));
         }
         internal void Cancel() { action = null; }
-
-        internal void AnimateKatsuraTurn(ref Pose pose, double now, float destination)
-        {
-            const float halfTurn = (float)Math.PI;
-            double elapsed = Math.Max(0, Math.Min(0.10, now - katsuraTurnTime));
-            katsuraTurnTime = now;
-            if (pose.Headwear != Headwear.Katsura)
-            {
-                katsuraYaw = 0;
-                tailLag = 0;
-                return;
-            }
-
-            float difference = destination - katsuraYaw;
-            if (difference > halfTurn)
-                difference -= 2 * halfTurn;
-            else if (difference < -halfTurn)
-                difference += 2 * halfTurn;
-
-            float limit = 4.8f * (float)elapsed;
-            float step = Math.Abs(difference) < 0.006f ? difference :
-                difference * (float)(1 - Math.Exp(-9 * elapsed));
-            step = Math.Max(-limit, Math.Min(limit, step));
-            katsuraYaw += step;
-            // Integrate the trailing angle from the signed turn, including at +/- pi.
-            tailLag = Math.Max(-0.32f, Math.Min(0.32f,
-                (tailLag - step) * (float)Math.Exp(-9 * elapsed)));
-            if (Math.Abs(tailLag) < 0.001f && Math.Abs(difference) < 0.006f)
-                tailLag = 0;
-
-            if (katsuraYaw > halfTurn)
-                katsuraYaw -= 2 * halfTurn;
-            else if (katsuraYaw < -halfTurn)
-                katsuraYaw += 2 * halfTurn;
-
-            pose.KatsuraYaw = katsuraYaw;
-            pose.KatsuraTailLag = tailLag;
-            pose.Turn = (float)Math.Sin(katsuraYaw);
-            pose.BodyTurn = 0.84f * pose.Turn;
-        }
 
         internal void AnimateHeadwear(ref Pose pose, double now)
         {

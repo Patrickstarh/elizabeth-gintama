@@ -19,10 +19,6 @@ namespace ElizabethDesktopPet
         private bool walking;
 
         internal int Facing { get { return walking ? direction : 0; } }
-        internal float TravelAngle
-        {
-            get { return walking ? (float)Math.Atan2(target.X - start.X, target.Y - start.Y) : 0; }
-        }
         internal float StepPhase { get; private set; }
         internal float Stride
         {

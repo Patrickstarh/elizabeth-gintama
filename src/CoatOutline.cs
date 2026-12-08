@@ -48,101 +48,27 @@ namespace ElizabethDesktopPet
             path.CloseFigure();
         }
 
-        internal static bool ProjectWings(Pose pose)
-        {
-            return pose.Headwear == Headwear.Katsura && !pose.Settings && pose.Placard < 0.03f;
-        }
-
-        internal static bool WingInFront(Pose pose, int side)
-        {
-            double depth = -side * Math.Sin(pose.KatsuraYaw) + 0.18 * Math.Cos(pose.KatsuraYaw);
-            return depth >= 0;
-        }
-
-        internal static void TraceWing(GraphicsPath path, Pose pose, int side, bool closeRoot)
-        {
-            float cos = (float)Math.Cos(pose.KatsuraYaw);
-            float sin = (float)Math.Sin(pose.KatsuraYaw);
-            bool holding = pose.Umbrella && side < 0;
-            // Root and wrist rotate on the same side of the body. The shoulder
-            // sits under the temple instead of crossing the back of the wig.
-            float shoulder = 155 + side * 80 * cos + 43 * sin;
-            float wrist = holding ? UmbrellaArt.GripX(pose) :
-                155 + side * 111 * cos + (60 + pose.Stride * 5 * (float)Math.Cos(2 * Math.PI * pose.StepPhase)) * sin;
-            float endY = holding ? UmbrellaArt.GripY(pose) : 200 + side * 7 * pose.Sway;
-            float rear = Math.Min(1, Math.Max(0, -1.4f * cos));
-            if (!holding)
-                wrist += rear * rear * (3 - 2 * rear) * (shoulder - wrist - 6 * sin);
-            float shoulderY = 143 - 17 * Math.Abs(sin);
-            float dx = wrist - shoulder;
-            float dy = endY - shoulderY;
-            float length = (float)Math.Sqrt(dx * dx + dy * dy);
-            float normalX = -dy / length;
-            float normalY = dx / length;
-            float breadth = holding ? 13 : 15;
-            var upper = new PointF(shoulder + normalX * breadth, shoulderY + normalY * breadth);
-            var lower = new PointF(shoulder - normalX * breadth, shoulderY - normalY * breadth);
-            var tip = new PointF(wrist, endY);
-            path.StartFigure();
-            path.AddBezier(upper, new PointF(upper.X + dx * 0.35f, upper.Y + dy * 0.35f),
-                           new PointF(wrist + normalX * 5, endY + normalY * 5), tip);
-            path.AddBezier(tip, new PointF(wrist - normalX * 6, endY - normalY * 6),
-                           new PointF(lower.X + dx * 0.43f, lower.Y + dy * 0.43f), lower);
-            if (closeRoot)
-            {
-                path.AddBezier(lower, new PointF(lower.X - 9 * dx / length, lower.Y - 9 * dy / length),
-                               new PointF(upper.X - 9 * dx / length, upper.Y - 9 * dy / length), upper);
-                path.CloseFigure();
-            }
-        }
-
         private static void TraceSide(GraphicsPath path, Curve side, Pose pose, int direction, int signSide, float swing,
                                       GraphicsPath sleeves)
         {
-            if (ProjectWings(pose))
-            {
-                side.Append(path, direction > 0 ? 0 : 1, direction > 0 ? 1 : 0);
-                return;
-            }
             bool holdingUmbrella = pose.Umbrella && direction < 0;
             float raised = !pose.Umbrella && direction == signSide ? pose.Placard : 0;
             float shoulder = holdingUmbrella ? 0.48f : 0.50f;
-            float underarm = 0.71f;
+            const float underarm = 0.71f;
             float farSide = Math.Max(0, direction * pose.BodyTurn);
-            float wingScale = 1;
             var tip = holdingUmbrella
                 ? new PointF(29, UmbrellaArt.GripY(pose) + 5)
                 : new PointF(PlacardArt.GripX(direction, raised) + direction * (8 - 4 * farSide),
                              PlacardArt.GripY(raised, pose.Settings && direction == signSide) - 4 * (1 - raised) + direction * swing);
 
-            if (sleeves != null && !holdingUmbrella && raised == 0)
-            {
-                // In a rear three-quarter view the far wing turns behind the
-                // coat. Shorten its projected outline before masking the hair.
-                double yaw = pose.KatsuraYaw;
-                float hidden = (float)(Math.Min(1, Math.Max(0, -2.2 * Math.Cos(yaw))) *
-                                       Math.Min(1, Math.Max(0, -2 * direction * Math.Sin(yaw))));
-                if (hidden >= 1)
-                {
-                    side.Append(path, direction > 0 ? 0 : 1, direction > 0 ? 1 : 0);
-                    return;
-                }
-                wingScale = 1 - hidden;
-                shoulder += (0.62f - shoulder) * hidden;
-                underarm += (0.62f - underarm) * hidden;
-                PointF flank = side.At(0.62f);
-                tip = new PointF(tip.X + (flank.X - tip.X) * hidden,
-                                 tip.Y + (flank.Y - tip.Y) * hidden);
-            }
-
             // The uninterrupted flank determines both joins and the direction of the sleeve at each join.
             PointF upperJoin = side.At(shoulder);
             PointF lowerJoin = side.At(underarm);
-            float tipWidth = (holdingUmbrella ? 4 : 5) * wingScale;
-            var upper = new Curve(upperJoin, side.AlongTangent(shoulder, (holdingUmbrella ? 9 : 12) * wingScale),
-                                  Shift(tip, tipWidth * direction, -10 * wingScale), tip);
-            var lower = new Curve(tip, Shift(tip, -tipWidth * direction, 10 * wingScale),
-                                  side.AlongTangent(underarm, -10 * wingScale), lowerJoin);
+            float tipWidth = holdingUmbrella ? 4 : 5;
+            var upper = new Curve(upperJoin, side.AlongTangent(shoulder, holdingUmbrella ? 9 : 12),
+                                  Shift(tip, tipWidth * direction, -10), tip);
+            var lower = new Curve(tip, Shift(tip, -tipWidth * direction, 10),
+                                  side.AlongTangent(underarm, -10), lowerJoin);
             if (direction > 0)
             {
                 side.Append(path, 0, shoulder);
@@ -164,8 +90,8 @@ namespace ElizabethDesktopPet
                 upper.Append(sleeves, 0, 1);
                 lower.Append(sleeves, 0, 1);
                 // Round the inner shoulder where the wig reveals the wing.
-                sleeves.AddBezier(lowerJoin, Shift(lowerJoin, -13 * direction * wingScale, wingScale),
-                                  Shift(upperJoin, -9 * direction * wingScale, -3 * wingScale), upperJoin);
+                sleeves.AddBezier(lowerJoin, Shift(lowerJoin, -13 * direction, 1),
+                                  Shift(upperJoin, -9 * direction, -3), upperJoin);
                 sleeves.CloseFigure();
             }
         }
