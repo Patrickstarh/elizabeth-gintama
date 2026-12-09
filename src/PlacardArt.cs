@@ -39,6 +39,8 @@ namespace ElizabethDesktopPet
         };
         private static readonly Message Morning = new Message(
             "早上好。\n桂先生，起床了吗？", "Morning.\nKatsura, you up?", "おはよう。\n桂さん、朝です。");
+        private static readonly Message KatsuraMorning = new Message(
+            "早上好。\n我是桂！", "Morning!\nKatsura here.", "おはよう。\n桂だ！");
         private static readonly Message Noon = new Message(
             "中午好。\n来碗荞麦面？", "Lunch break.\nSoba, anyone?", "お昼です。\nそば、どうぞ。");
         private static readonly Message Afternoon = new Message(
@@ -57,6 +59,8 @@ namespace ElizabethDesktopPet
             "不是假发，\n是桂！", "I'm not Zura.\nI'm Katsura!", "ヅラじゃない、\n桂だ！");
 
         private readonly GraphicsPath[] lettering = new GraphicsPath[OriginalLettering.Length];
+        private readonly Matrix boardSkew = new Matrix();
+        private float lastPerspective = float.NaN;
         private readonly PointF[] depth = new PointF[4];
         private readonly PointF[] bottom = new PointF[4];
         private readonly Pen stroke = new Pen(ElizabethArt.Ink, 1.35f) { LineJoin = LineJoin.Round };
@@ -85,13 +89,13 @@ namespace ElizabethDesktopPet
             return language == PlacardLanguage.Japanese ? OriginalLettering.Length : Messages.Length;
         }
 
-        internal static string GreetingFor(DateTime localTime, PlacardLanguage language)
+        internal static string GreetingFor(DateTime localTime, PlacardLanguage language, Headwear look)
         {
             int hour = localTime.Hour;
             if (hour < 5 || hour >= 23)
                 return LateNight.In(language);
             if (hour < 11)
-                return Morning.In(language);
+                return (look == Headwear.Katsura ? KatsuraMorning : Morning).In(language);
             if (hour < 14)
                 return Noon.In(language);
             if (hour < 18)
@@ -127,8 +131,13 @@ namespace ElizabethDesktopPet
             canvas.FillRectangle(board, stick.X + 2, stick.Y, stick.Width - 3, stick.Height);
             canvas.DrawRectangle(stroke, stick.X, stick.Y, stick.Width, stick.Height);
 
-            using (var skew = new Matrix(1, perspective, 0, 1, 0, 0))
-                canvas.MultiplyTransform(skew);
+            if (perspective != lastPerspective)
+            {
+                boardSkew.Reset();
+                boardSkew.Shear(0, perspective);
+                lastPerspective = perspective;
+            }
+            canvas.MultiplyTransform(boardSkew);
 
             float visibleEdge = side > 0 ? face.Left : face.Right;
             float outerEdge = visibleEdge - 3.1f * side;
@@ -318,6 +327,7 @@ namespace ElizabethDesktopPet
 
         public void Dispose()
         {
+            boardSkew.Dispose();
             handwritingFormat.Dispose();
             handwritingEdge.Dispose();
             handwritten.Dispose();

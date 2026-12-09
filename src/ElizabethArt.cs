@@ -344,7 +344,6 @@ namespace ElizabethDesktopPet
             canvas.TranslateTransform(155 + 5 * pose.Turn + 83 * (float)Math.Sin(yaw), 0);
             canvas.ScaleTransform(1 - 0.18f * Math.Abs(pose.Turn), 1);
             canvas.TranslateTransform(-155, 0);
-            canvas.FillEllipse(fold, 109, 108, 96, 31);
             canvas.FillPath(bill, billShape);
             canvas.FillPath(ochre, lowerBill);
             canvas.DrawPath(outline, billShape);

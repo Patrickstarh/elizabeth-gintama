@@ -46,7 +46,8 @@ namespace ElizabethDesktopPet
         private readonly SolidBrush topColor = new SolidBrush(Color.FromArgb(50, 47, 51));
         private readonly SolidBrush curtainColor = new SolidBrush(Color.FromArgb(50, 47, 51));
         private readonly SolidBrush tipColor = new SolidBrush(Color.FromArgb(26, 25, 28));
-        private readonly SolidBrush highlightColor = new SolidBrush(Color.FromArgb(92, 90, 95));
+        private readonly LinearGradientBrush highlightColor = new LinearGradientBrush(
+            new PointF(40, 0), new PointF(270, 0), Color.FromArgb(69, 67, 72), Color.FromArgb(103, 101, 106));
 
         private float preparedTurn = float.NaN;
         private float preparedSwing;
@@ -60,6 +61,12 @@ namespace ElizabethDesktopPet
         private double yaw;
         private double visibleFrom;
         private double visibleTo;
+
+        internal KatsuraHair()
+        {
+            // Light from above-left catches the broad face of the ring and falls off at its edges.
+            highlightColor.SetSigmaBellShape(0.42f);
+        }
 
         internal void DrawBehindCoat(Graphics canvas, Pose pose)
         {
@@ -136,13 +143,6 @@ namespace ElizabethDesktopPet
 
             canvas.FillPath(topColor, cap);
             GraphicsState inCap = canvas.Save();
-            sheenMask.MakeEmpty();
-            sheenMask.Union(cap);
-            sheenMask.Union(curtain);
-            if (bangs.PointCount > 0)
-                sheenMask.Union(bangs);
-            if (locks.PointCount > 0)
-                sheenMask.Union(locks);
             canvas.SetClip(sheenMask, CombineMode.Intersect);
             canvas.FillPath(crownColor, crownShade);
             canvas.FillPath(highlightColor, highlight);
@@ -222,6 +222,15 @@ namespace ElizabethDesktopPet
             BuildLock(-opening - lockWidth, -opening);
             BuildLock(opening, opening + lockWidth);
             BuildBangs();
+
+            // The clipping region changes with the hair paths, not with each repaint.
+            sheenMask.MakeEmpty();
+            sheenMask.Union(cap);
+            sheenMask.Union(curtain);
+            if (bangs.PointCount > 0)
+                sheenMask.Union(bangs);
+            if (locks.PointCount > 0)
+                sheenMask.Union(locks);
         }
 
         private void BuildLining()
@@ -265,17 +274,14 @@ namespace ElizabethDesktopPet
             PointF left = ShellPoint(visibleFrom, BrimHeight);
             PointF right = ShellPoint(visibleTo, BrimHeight);
             float profile = horizontalTurn * horizontalTurn;
-            float summit = center + 16 * horizontalTurn;
-            var top = new PointF(summit, -50 - 17 * profile);
-            // Lift and round the forehead above the temple while keeping its join.
-            float leftBrow = Math.Max(0, -horizontalTurn);
-            float rightBrow = Math.Max(0, horizontalTurn);
+            float summit = center - 5 * horizontalTurn;
+            var top = new PointF(summit, -50);
             capEdge.Reset();
             // Match the curtain tangents at both ends of the dome.
-            capEdge.AddBezier(left, AlongCurtain(visibleFrom, BrimHeight, -40 - 26 * leftBrow),
-                              new PointF(summit - 59 - 10 * leftBrow, top.Y), top);
-            capEdge.AddBezier(top, new PointF(summit + 59 + 10 * rightBrow, top.Y),
-                              AlongCurtain(visibleTo, BrimHeight, -40 - 26 * rightBrow), right);
+            capEdge.AddBezier(left, AlongCurtain(visibleFrom, BrimHeight, -40),
+                              new PointF(summit - 59, top.Y), top);
+            capEdge.AddBezier(top, new PointF(summit + 59, top.Y),
+                              AlongCurtain(visibleTo, BrimHeight, -40), right);
 
             frontLimit.Reset();
             frontLimit.AddPath(capEdge, false);
@@ -515,10 +521,7 @@ namespace ElizabethDesktopPet
             double middle = (from + to) * 0.5;
             double innerAngle = left ? to : from;
             double outerAngle = left ? from : to;
-            double tipAngle = innerAngle + (left ? 1 : -1) * 0.11;
-            tipAngle = Math.Max(visibleFrom, Math.Min(visibleTo, tipAngle));
             float length = left ? 183 : 189;
-            PointF tip = ShellPoint(tipAngle, length);
             PointF inside = left ? end : start;
             PointF outside = left ? start : end;
             float profile = (float)Math.Abs(horizontalTurn) * sideDepth;
@@ -527,11 +530,21 @@ namespace ElizabethDesktopPet
             // edge leaves the curtain at cheek height and tapers below the arm.
             float near = Smooth((left ? 1 : -1) * preparedTurn);
             float toShoulder = (left ? -1 : 1) * 38 * near;
-            tip.X += direction * 45 + (left ? 3 : -3) + toShoulder;
             PointF nearTip = Reposition(ShellPoint(middle, length - 32), 45 * direction + toShoulder, 0);
             PointF nearRoot = Reposition(ShellPoint(outerAngle, 94), 32 * direction + toShoulder, 0);
             PointF cheekRoot = Reposition(ShellPoint(innerAngle, 63), 14 * direction + 0.74f * toShoulder, 0);
             PointF cheekTip = Reposition(ShellPoint(innerAngle, 144), 39 * direction + toShoulder, 0);
+
+            // Leave a little clearance from the back curtain even at rest.
+            float inward = (left ? 1 : -1) * (5 + 2 * near);
+            nearTip.X += inward;
+            cheekTip.X += inward;
+            PointF innerLower = Between(nearTip, cheekTip, 0.46f);
+            // Gravity brings the free end under the centre of the hanging ribbon.
+            // Carry the remaining swing to the tip, independent of head direction.
+            float drop = (length - BrimHeight) / 172;
+            var tip = new PointF((nearTip.X + innerLower.X) / 2 + inward * 0.22f + tailSwing * 0.20f,
+                                 length + tailBounce * drop);
 
             // The wide mass behind the ear is the curtain. Only this narrow
             // tapered ribbon descends on the face side of the wing.
@@ -546,7 +559,7 @@ namespace ElizabethDesktopPet
             locks.AddLine(locks.GetLastPoint(), cheekStart);
             strandEdge.Reset();
             strandEdge.AddBezier(cheekStart, Between(nearRoot, cheekRoot, 0.48f),
-                            Between(nearTip, cheekTip, 0.46f), tip);
+                            innerLower, tip);
             strandEdge.AddBezier(tip, nearTip, nearRoot, outside);
             locks.AddPath(strandEdge, true);
             lockEdges.AddPath(strandEdge, false);

@@ -647,7 +647,7 @@ namespace ElizabethDesktopPet
             if (rain != null && rain.Visible)
                 rain.SuspendRain();
 
-            PlayNote(now, PlacardArt.GreetingFor(DateTime.Now, placardLanguage));
+            PlayNote(now, PlacardArt.GreetingFor(DateTime.Now, placardLanguage, headwear));
         }
 
         private void PlayNote(double now, string text)
