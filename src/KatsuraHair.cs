@@ -298,7 +298,7 @@ namespace ElizabethDesktopPet
             return r * r * (r * a + 3 * t * b) + t * t * (3 * r * c + t * d);
         }
 
-        private static float HemHeight(double angle)
+        private float HemHeight(double angle)
         {
             double slot = angle * TeethAroundHead / (2 * Math.PI);
             int k = (int)Math.Floor(slot);
@@ -308,9 +308,15 @@ namespace ElizabethDesktopPet
             float root = PartingHeight(k);
             float next = PartingHeight(k + 1);
             // The middle of the back sheet hangs below the two temple locks.
-            float backLength = 22 * Smooth((float)((Math.Acos(Math.Cos(angle)) - 1.4) / (Math.PI - 1.4)));
-            return backLength + (t < split ? Cubic(root, root + 10, tip - 8, tip, (float)(t / split)) :
+            double distance = Math.Acos(Math.Cos(angle));
+            float backLength = 22 * Smooth((float)((distance - 1.4) / (Math.PI - 1.4)));
+            float height = backLength + (t < split ? Cubic(root, root + 10, tip - 8, tip, (float)(t / split)) :
                 Cubic(tip, tip - 10, next + 10, next, (float)((t - split) / (1 - split))));
+            // The edge tucked behind the wing reads as one continuous sheet.
+            float tucked = Smooth((float)(-1.6 * Math.Sin(angle) * preparedTurn))
+                         * (1 - Smooth((float)((distance - 1.65) / 0.64)));
+            float edge = 182 + 23 * Smooth((float)((distance - 1.02) / 0.65));
+            return height + (edge - height) * tucked;
         }
 
         private PointF HemPoint(double angle)
@@ -366,7 +372,14 @@ namespace ElizabethDesktopPet
             double facing = Math.Cos(heading + yaw);
             double distance = (Math.Acos(Math.Cos(heading)) - opening - 0.04) / 0.62;
             double setback = Math.Exp(-distance * distance) * depth * Math.Abs(facing) * Math.Sin(heading);
-            return ShellPoint(heading + setback, y);
+            // In three-quarter view the near curtain falls behind the shoulder.
+            // Compress its visible arc towards the outer silhouette rather than
+            // cutting a second, sleeve-shaped notch through a full-width panel.
+            float near = Smooth((float)(-Math.Sin(heading) * preparedTurn));
+            double local = heading + yaw;
+            double rim = Math.Sin(heading) < 0 ? -QuarterTurn : QuarterTurn;
+            double tuck = (rim - local) * near * Smooth((y - 43) / 118) * 0.37;
+            return ShellPoint(heading + setback + tuck, y);
         }
 
         private PointF AlongCurtain(double heading, float y, float distance)
@@ -416,13 +429,15 @@ namespace ElizabethDesktopPet
             float direction = (left ? 1 : -1) * profile * Smooth((float)((to - from) / fullSpan));
             // In profile the strand runs forward down the cheek. Its back
             // edge leaves the curtain at cheek height and tapers below the arm.
-            tip.X += direction * 45 + (left ? 3 : -3);
+            float near = Smooth((left ? 1 : -1) * preparedTurn);
+            float toShoulder = (left ? -1 : 1) * 38 * near;
+            tip.X += direction * 45 + (left ? 3 : -3) + toShoulder;
             locks.StartFigure();
             locks.AddLine(outside, inside);
-            locks.AddBezier(inside, Reposition(ShellPoint(innerAngle, 63), 14 * direction, 0),
-                            Reposition(ShellPoint(innerAngle, 144), 39 * direction, 0), tip);
-            locks.AddBezier(tip, Reposition(ShellPoint(middle, length - 32), 45 * direction, 0),
-                            Reposition(ShellPoint(outerAngle, 94), 32 * direction, 0), outside);
+            locks.AddBezier(inside, Reposition(ShellPoint(innerAngle, 63), 14 * direction + 0.74f * toShoulder, 0),
+                            Reposition(ShellPoint(innerAngle, 144), 39 * direction + toShoulder, 0), tip);
+            locks.AddBezier(tip, Reposition(ShellPoint(middle, length - 32), 45 * direction + toShoulder, 0),
+                            Reposition(ShellPoint(outerAngle, 94), 32 * direction + toShoulder, 0), outside);
             locks.CloseFigure();
         }
 
