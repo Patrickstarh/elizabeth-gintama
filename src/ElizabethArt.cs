@@ -127,7 +127,7 @@ namespace ElizabethDesktopPet
             }
             DrawFoot(canvas, farFoot, pose);
             DrawFoot(canvas, -farFoot, pose);
-            if (pose.Headwear == Headwear.Kagura)
+            if (pose.Headwear == Headwear.Kagura || pose.Headwear == Headwear.Katsura)
                 Hats.DrawBehindCoat(canvas, pose);
             GraphicsPath sleeves = null;
             if (pose.Headwear == Headwear.Katsura)

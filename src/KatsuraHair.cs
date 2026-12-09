@@ -7,7 +7,7 @@ namespace ElizabethDesktopPet
     internal sealed class KatsuraHair : IDisposable
     {
         // Controls whether the Katsura costume appears on the settings placard.
-        internal static readonly bool Enabled = false;
+        internal static readonly bool Enabled = true;
 
         private const double HalfTurn = Math.PI;
         private const double QuarterTurn = Math.PI / 2;
@@ -28,6 +28,7 @@ namespace ElizabethDesktopPet
         private readonly GraphicsPath bangs = new GraphicsPath();
         private readonly GraphicsPath bangsEdge = new GraphicsPath();
         private readonly GraphicsPath locks = new GraphicsPath();
+        private readonly GraphicsPath lining = new GraphicsPath();
         private readonly GraphicsPath curtain = new GraphicsPath();
         private readonly GraphicsPath curtainEdge = new GraphicsPath();
         private readonly GraphicsPath panelEdge = new GraphicsPath();
@@ -53,6 +54,16 @@ namespace ElizabethDesktopPet
         private double yaw;
         private double visibleFrom;
         private double visibleTo;
+
+        internal void DrawBehindCoat(Graphics canvas, Pose pose)
+        {
+            Prepare(pose);
+            if (lining.PointCount > 0)
+            {
+                canvas.FillPath(tipColor, lining);
+                canvas.DrawPath(ink, lining);
+            }
+        }
 
         internal void DrawCurtain(Graphics canvas, Pose pose, GraphicsPath sleeves)
         {
@@ -128,6 +139,7 @@ namespace ElizabethDesktopPet
             rainMask.FillMode = FillMode.Winding;
             AddMask(cap);
             AddMask(curtain);
+            AddMask(lining);
             AddMask(locks);
             AddMask(bangs);
             rainMask.Transform(model);
@@ -159,6 +171,7 @@ namespace ElizabethDesktopPet
             visibleFrom = -QuarterTurn - yaw;
             visibleTo = QuarterTurn - yaw;
             BuildCap();
+            BuildLining();
 
             tipShade.Reset();
             curtain.Reset();
@@ -182,18 +195,47 @@ namespace ElizabethDesktopPet
             BuildBangs();
         }
 
+        private void BuildLining()
+        {
+            lining.Reset();
+            if (preparedTurn == 0)
+                return;
+
+            // The far surface of the wig hangs behind the entire coat. The
+            // shoulder and the flank determine which part of its hem is visible.
+            int side = preparedTurn > 0 ? -1 : 1;
+            float reveal = Smooth(Math.Abs(preparedTurn));
+            double rim = side < 0 ? visibleFrom : visibleTo;
+            float hidden = 38 * (1 - reveal);
+            PointF shoulder = ShellPoint(rim, 96);
+            PointF hem = ShellPoint(rim, 210);
+            shoulder.X -= side * (hidden + 5);
+            hem.X -= side * hidden;
+            PointF outerTip = Reposition(hem, side * 7, 2);
+            PointF innerTip = Reposition(hem, -side * 4, 12);
+            lining.StartFigure();
+            lining.AddBezier(shoulder, Reposition(shoulder, side * 4, 35),
+                             Reposition(outerTip, side * 6, -29), outerTip);
+            lining.AddLine(outerTip, Reposition(hem, side * 2, -8));
+            lining.AddLine(lining.GetLastPoint(), innerTip);
+            lining.AddBezier(innerTip, Reposition(innerTip, -side * 4, -4),
+                             Reposition(hem, -side * 18, -8), Reposition(hem, -side * 30, -14));
+            lining.AddLine(lining.GetLastPoint(), Reposition(shoulder, -side * 30, 0));
+            lining.CloseFigure();
+        }
+
         private void BuildCap()
         {
             PointF left = ShellPoint(visibleFrom, BrimHeight);
             PointF right = ShellPoint(visibleTo, BrimHeight);
-            float summit = center - 8 * horizontalTurn;
-            var top = new PointF(summit, -44);
+            float summit = center - 5 * horizontalTurn;
+            var top = new PointF(summit, -50);
             capEdge.Reset();
             // Match the curtain tangents at both ends of the dome.
-            capEdge.AddBezier(left, AlongCurtain(visibleFrom, BrimHeight, -36),
+            capEdge.AddBezier(left, AlongCurtain(visibleFrom, BrimHeight, -40),
                               new PointF(summit - 59, top.Y), top);
             capEdge.AddBezier(top, new PointF(summit + 59, top.Y),
-                              AlongCurtain(visibleTo, BrimHeight, -36), right);
+                              AlongCurtain(visibleTo, BrimHeight, -40), right);
 
             frontLimit.Reset();
             frontLimit.AddPath(capEdge, false);
@@ -316,7 +358,11 @@ namespace ElizabethDesktopPet
             float tucked = Smooth((float)(-1.6 * Math.Sin(angle) * preparedTurn))
                          * (1 - Smooth((float)((distance - 1.65) / 0.64)));
             float edge = 182 + 23 * Smooth((float)((distance - 1.02) / 0.65));
-            return height + (edge - height) * tucked;
+            height += (edge - height) * tucked;
+            // The visible hair folds over the darker back surface at the rim.
+            float rim = Smooth((float)((Math.Abs(Math.Sin(angle + yaw)) - 0.82) / 0.18))
+                      * Smooth((float)(-Math.Sin(angle) * preparedTurn));
+            return height - Math.Max(0, height - 199) * rim;
         }
 
         private PointF HemPoint(double angle)
@@ -499,6 +545,7 @@ namespace ElizabethDesktopPet
             panelEdge.Dispose();
             curtainEdge.Dispose();
             curtain.Dispose();
+            lining.Dispose();
             locks.Dispose();
             bangsEdge.Dispose();
             bangs.Dispose();

@@ -133,7 +133,10 @@ namespace ElizabethDesktopPet
 
         internal void DrawBehindCoat(Graphics canvas, Pose pose)
         {
-            DrawBun(canvas, pose, pose.Turn < 0 ? -1 : 1, true);
+            if (pose.Headwear == Headwear.Katsura)
+                Katsura.DrawBehindCoat(canvas, pose);
+            else
+                DrawBun(canvas, pose, pose.Turn < 0 ? -1 : 1, true);
         }
 
         internal void DrawKatsuraCurtain(Graphics canvas, Pose pose, GraphicsPath sleeves)
