@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 
@@ -14,15 +14,16 @@ namespace ElizabethDesktopPet
         private const float BrimHeight = 38;
         private const float CrownRadius = 100;
         private const int TeethAroundHead = 24;
-        private static readonly float[] FringeTips = { 66, 45, 52, 40, 50, 58, 43, 51, 46, 64 };
+        private static readonly float[] FringeTips = { 66, 47, 51, 43, 51, 59, 45, 54, 48, 65 };
 
         private static readonly double[] FringePartings = { -1.16, -0.91, -0.72, -0.51, -0.34, -0.09, 0.19, 0.34, 0.57, 0.81, 1.16 };
-        private static readonly float[] FringeRoots = { 31, 33, 28, 26, 31, 24, 30, 27, 26, 32, 31 };
-        private static readonly double[] FringeLean = { 0.24, 0.69, 0.85, 0.80, 0.88, 0.92, 0.77, 0.67, 0.93, 0.73 };
+        private static readonly float[] FringeRoots = { 32, 25, 22, 17, 24, 15, 20, 17, 23, 26, 32 };
+        private static readonly double[] FringeLean = { 0.12, 0.24, 0.29, 0.76, 1.05, 1.11, 0.78, 0.25, 0.61, 0.90 };
 
         private readonly GraphicsPath cap = new GraphicsPath();
         private readonly GraphicsPath frontLimit = new GraphicsPath();
         private readonly GraphicsPath capEdge = new GraphicsPath();
+        private readonly GraphicsPath crownShade = new GraphicsPath();
         private readonly GraphicsPath highlight = new GraphicsPath();
         private readonly GraphicsPath bangs = new GraphicsPath();
         private readonly GraphicsPath bangsEdge = new GraphicsPath();
@@ -32,11 +33,12 @@ namespace ElizabethDesktopPet
         private readonly GraphicsPath panelEdge = new GraphicsPath();
         private readonly GraphicsPath rainMask = new GraphicsPath();
         private readonly Region sheenMask = new Region();
-        private readonly GraphicsPath tipShade = CreateShade(197, 212, 194);
+        private readonly GraphicsPath tipShade = new GraphicsPath();
         private readonly Pen ink = new Pen(Color.FromArgb(18, 16, 20), 2.95f) { LineJoin = LineJoin.Round };
-        private readonly SolidBrush topColor = new SolidBrush(Color.FromArgb(49, 46, 51));
-        private readonly SolidBrush curtainColor = new SolidBrush(Color.FromArgb(49, 46, 51));
-        private readonly SolidBrush tipColor = new SolidBrush(Color.FromArgb(27, 25, 30));
+        private readonly SolidBrush crownColor = new SolidBrush(Color.FromArgb(34, 33, 36));
+        private readonly SolidBrush topColor = new SolidBrush(Color.FromArgb(45, 43, 46));
+        private readonly SolidBrush curtainColor = new SolidBrush(Color.FromArgb(45, 43, 46));
+        private readonly SolidBrush tipColor = new SolidBrush(Color.FromArgb(26, 25, 28));
         private readonly SolidBrush highlightColor = new SolidBrush(Color.FromArgb(112, 109, 117));
 
         private float preparedTurn = float.NaN;
@@ -59,6 +61,7 @@ namespace ElizabethDesktopPet
                 return;
 
             GraphicsState layer = canvas.Save();
+            canvas.SetClip(frontLimit, CombineMode.Intersect);
             if (sleeves != null && sleeves.PointCount > 0)
                 canvas.SetClip(sleeves, CombineMode.Exclude);
             canvas.FillPath(curtainColor, curtain);
@@ -97,6 +100,10 @@ namespace ElizabethDesktopPet
             canvas.Restore(front);
 
             canvas.FillPath(topColor, cap);
+            GraphicsState crown = canvas.Save();
+            canvas.SetClip(cap, CombineMode.Intersect);
+            canvas.FillPath(crownColor, crownShade);
+            canvas.Restore(crown);
             GraphicsState inCap = canvas.Save();
             sheenMask.MakeEmpty();
             sheenMask.Union(cap);
@@ -107,7 +114,7 @@ namespace ElizabethDesktopPet
                 sheenMask.Union(locks);
             canvas.SetClip(sheenMask, CombineMode.Intersect);
             float arcVisibility = Smooth((float)((Math.Abs(yaw) - 0.18) / 1.13));
-            highlightColor.Color = Color.FromArgb((int)(106 + 149 * arcVisibility), 107, 104, 113);
+            highlightColor.Color = Color.FromArgb((int)(192 + 63 * arcVisibility), 107, 105, 109);
             canvas.FillPath(highlightColor, highlight);
             canvas.Restore(inCap);
             canvas.DrawPath(ink, capEdge);
@@ -153,6 +160,7 @@ namespace ElizabethDesktopPet
             visibleTo = QuarterTurn - yaw;
             BuildCap();
 
+            tipShade.Reset();
             curtain.Reset();
             curtainEdge.Reset();
             double panelStart = opening + 0.04;
@@ -168,7 +176,7 @@ namespace ElizabethDesktopPet
             locks.Reset();
             // A temple lock turns edge-on in profile. The visibility interval
             // clips its far-side counterpart as the cheek turns away.
-            double lockWidth = 0.39 + 0.08 * sideDepth;
+            double lockWidth = 0.34 + 0.07 * sideDepth;
             BuildLock(-opening - lockWidth, -opening);
             BuildLock(opening, opening + lockWidth);
             BuildBangs();
@@ -179,12 +187,12 @@ namespace ElizabethDesktopPet
             PointF left = ShellPoint(visibleFrom, BrimHeight);
             PointF right = ShellPoint(visibleTo, BrimHeight);
             float summit = center - 8 * horizontalTurn;
-            var top = new PointF(summit, -35);
+            var top = new PointF(summit, -44);
             capEdge.Reset();
             // Match the curtain tangents at both ends of the dome.
             capEdge.AddBezier(left, AlongCurtain(visibleFrom, BrimHeight, -36),
-                              new PointF(summit - 63, top.Y), top);
-            capEdge.AddBezier(top, new PointF(summit + 63, top.Y),
+                              new PointF(summit - 59, top.Y), top);
+            capEdge.AddBezier(top, new PointF(summit + 59, top.Y),
                               AlongCurtain(visibleTo, BrimHeight, -36), right);
 
             frontLimit.Reset();
@@ -197,25 +205,30 @@ namespace ElizabethDesktopPet
 
             cap.Reset();
             cap.AddPath(capEdge, false);
-            cap.AddBezier(right, new PointF(center + 67, 34), new PointF(center - 67, 34), left);
+            cap.AddBezier(right, new PointF(center + 67, 8), new PointF(center - 67, 8), left);
             cap.CloseFigure();
 
             float depth = Math.Abs(horizontalTurn);
-            float thickness = 5 + 7 * sideDepth;
+            float thickness = 10 + 4 * sideDepth;
             float leftX = left.X + 8 - 10 * Math.Max(0, horizontalTurn);
             float rightX = right.X - 9 + 10 * Math.Max(0, -horizontalTurn);
-            float slope = 35 * horizontalTurn;
+            float slope = 28 * horizontalTurn;
             float leftY = -6 + 15 * depth + slope;
             float rightY = -6 + 15 * depth - slope;
             var start = new PointF(leftX, leftY);
             var end = new PointF(rightX, rightY);
             var endLow = new PointF(rightX - 2, rightY + thickness * 0.17f);
             var startLow = new PointF(leftX + 2, leftY + thickness * 0.17f);
-            float bend = 14 + 19 * depth;
+            float bend = 7 + 17 * depth;
 
             highlight.Reset();
             highlight.AddBezier(start, new PointF(center - 55, bend + 10 * horizontalTurn),
                                 new PointF(center + 55, bend - 10 * horizontalTurn), end);
+            crownShade.Reset();
+            crownShade.AddPath(highlight, false);
+            crownShade.AddLine(end.X, end.Y, right.X + 5, -60);
+            crownShade.AddLine(right.X + 5, -60, left.X - 5, -60);
+            crownShade.CloseFigure();
             highlight.AddLine(end, endLow);
             highlight.AddBezier(endLow, new PointF(center + 64, bend + thickness - 10 * horizontalTurn),
                                 new PointF(center - 64, bend + thickness + 10 * horizontalTurn), startLow);
@@ -228,8 +241,13 @@ namespace ElizabethDesktopPet
             curtain.StartFigure();
             PointF firstTop = CurtainPoint(from, BrimHeight);
             PointF lastTop = CurtainPoint(to, BrimHeight);
-            curtain.AddBezier(firstTop, Reposition(firstTop, (lastTop.X - firstTop.X) * 0.33f, -26),
-                              Reposition(lastTop, (firstTop.X - lastTop.X) * 0.33f, -26), lastTop);
+            curtain.AddBezier(firstTop, Reposition(firstTop, (lastTop.X - firstTop.X) * 0.33f, -53),
+                              Reposition(lastTop, (firstTop.X - lastTop.X) * 0.33f, -53), lastTop);
+            // The darker underside belongs to the same locks as the hem.
+            // Anchor its uneven upper boundary to their longitudes as the head turns.
+            tipShade.StartFigure();
+            PointF shadeStart = CurtainPoint(to, HemHeight(to) - 28);
+            tipShade.AddLine(CurtainPoint(to, 240), shadeStart);
             panelEdge.Reset();
             AppendCurtainSide(to, BrimHeight, HemHeight(to));
             // Partition in head-local longitude. At the silhouette even a
@@ -241,9 +259,18 @@ namespace ElizabethDesktopPet
             {
                 double baseAngle = k * spacing;
                 double cusp = baseAngle + TipFraction(k) * spacing;
+                double ridge = baseAngle + spacing * 0.24;
+                if (cusp < to && cusp > from)
+                    tipShade.AddLine(tipShade.GetLastPoint(), CurtainPoint(cusp, HemHeight(cusp) - 21));
+                if (ridge < to && ridge > from)
+                    tipShade.AddLine(tipShade.GetLastPoint(), CurtainPoint(ridge, HemHeight(ridge) - 36));
                 TraceHemInterval(Math.Max(from, cusp), Math.Min(to, baseAngle + spacing));
                 TraceHemInterval(Math.Max(from, baseAngle), Math.Min(to, cusp));
             }
+            PointF shadeEnd = CurtainPoint(from, HemHeight(from) - 28);
+            tipShade.AddLine(tipShade.GetLastPoint(), shadeEnd);
+            tipShade.AddLine(shadeEnd, CurtainPoint(from, 240));
+            tipShade.CloseFigure();
             AppendCurtainSide(from, HemHeight(from), BrimHeight);
             curtain.AddPath(panelEdge, true);
             curtain.CloseFigure();
@@ -262,7 +289,7 @@ namespace ElizabethDesktopPet
 
         private static float PartingHeight(int k)
         {
-            return 167 + 9 * (float)Math.Cos(2.45 * LockIndex(k));
+            return 174 + 10 * (float)Math.Cos(2.45 * LockIndex(k));
         }
 
         private static float Cubic(float a, float b, float c, float d, float t)
@@ -277,11 +304,13 @@ namespace ElizabethDesktopPet
             int k = (int)Math.Floor(slot);
             double t = slot - k;
             double split = TipFraction(k);
-            float tip = 198 + 7 * (float)Math.Sin(1.8 * LockIndex(k));
+            float tip = 207 + 9 * (float)Math.Sin(1.8 * LockIndex(k));
             float root = PartingHeight(k);
             float next = PartingHeight(k + 1);
-            return t < split ? Cubic(root, root + 10, tip - 8, tip, (float)(t / split)) :
-                Cubic(tip, tip - 10, next + 10, next, (float)((t - split) / (1 - split)));
+            // The middle of the back sheet hangs below the two temple locks.
+            float backLength = 22 * Smooth((float)((Math.Acos(Math.Cos(angle)) - 1.4) / (Math.PI - 1.4)));
+            return backLength + (t < split ? Cubic(root, root + 10, tip - 8, tip, (float)(t / split)) :
+                Cubic(tip, tip - 10, next + 10, next, (float)((t - split) / (1 - split))));
         }
 
         private PointF HemPoint(double angle)
@@ -379,7 +408,7 @@ namespace ElizabethDesktopPet
             double outerAngle = left ? from : to;
             double tipAngle = innerAngle + (left ? 1 : -1) * 0.11;
             tipAngle = Math.Max(visibleFrom, Math.Min(visibleTo, tipAngle));
-            float length = left ? 181 : 189;
+            float length = left ? 183 : 189;
             PointF tip = ShellPoint(tipAngle, length);
             PointF inside = left ? end : start;
             PointF outside = left ? start : end;
@@ -387,11 +416,11 @@ namespace ElizabethDesktopPet
             float direction = (left ? 1 : -1) * profile * Smooth((float)((to - from) / fullSpan));
             // In profile the strand runs forward down the cheek. Its back
             // edge leaves the curtain at cheek height and tapers below the arm.
-            tip.X += direction * 53;
+            tip.X += direction * 45 + (left ? 3 : -3);
             locks.StartFigure();
             locks.AddLine(outside, inside);
             locks.AddBezier(inside, Reposition(ShellPoint(innerAngle, 63), 14 * direction, 0),
-                            Reposition(ShellPoint(innerAngle, 150), 49 * direction, 0), tip);
+                            Reposition(ShellPoint(innerAngle, 144), 39 * direction, 0), tip);
             locks.AddBezier(tip, Reposition(ShellPoint(middle, length - 32), 45 * direction, 0),
                             Reposition(ShellPoint(outerAngle, 94), 32 * direction, 0), outside);
             locks.CloseFigure();
@@ -407,53 +436,39 @@ namespace ElizabethDesktopPet
         {
             bangs.Reset();
             bangsEdge.Reset();
-            // Unequal partings follow the forehead around the temples.
+            // One connected hairline leaves clean, tapered notches above the eyes.
             for (int i = 0; i < FringeTips.Length; i++)
             {
                 double left = FringePartings[i];
                 double right = FringePartings[i + 1];
+                if (right <= visibleFrom || left >= visibleTo)
+                    continue;
                 double from = Math.Max(left, visibleFrom);
                 double to = Math.Min(right, visibleTo);
-                if (to - from < 0.003)
-                    continue;
-
-                float x1 = ShellPoint(from, 26).X;
-                float x2 = ShellPoint(to, 26).X;
-                float span = x2 - x1;
-                double point = Math.Max(from, Math.Min(to, left + (right - left) * FringeLean[i]));
-                var tip = new PointF(ShellPoint(point, 26).X, FringeTips[i]);
-                var a = new PointF(x1, FringeRoots[i]);
-                var b = new PointF(x2, FringeRoots[i + 1]);
-                bangsEdge.StartFigure();
-                bangsEdge.AddBezier(a, Reposition(a, span * 0.16f, 10),
-                    Reposition(tip, -span * 0.23f, -5), tip);
-                bangsEdge.AddBezier(tip, Reposition(tip, span * 0.04f, -6),
-                    Reposition(b, -span * 0.06f, 8), b);
-                // Close each tuft inside the cap, keeping the joins free of ink.
-                bangs.StartFigure();
-                bangs.AddBezier(a, Reposition(a, span * 0.16f, 10),
-                    Reposition(tip, -span * 0.23f, -5), tip);
-                bangs.AddBezier(tip, Reposition(tip, span * 0.04f, -6),
-                    Reposition(b, -span * 0.06f, 8), b);
-                bangs.AddLine(b.X, b.Y, b.X, 17);
-                bangs.AddLine(b.X, 17, a.X, 17);
-                bangs.CloseFigure();
+                var a = new PointF(ShellPoint(from, 26).X, FringeRoots[i]);
+                var b = new PointF(ShellPoint(to, 26).X, FringeRoots[i + 1]);
+                float width = b.X - a.X;
+                double lean = left + (right - left) * FringeLean[i] - 0.05 * horizontalTurn;
+                lean = Math.Max(visibleFrom, Math.Min(visibleTo, lean));
+                var tip = new PointF(ShellPoint(lean, 26).X, FringeTips[i]);
+                bangsEdge.AddBezier(a, Reposition(a, width * 0.08f, 9),
+                                    Reposition(tip, -width * 0.32f, -7), tip);
+                bangsEdge.AddBezier(tip, Reposition(tip, width * 0.17f, -9),
+                                    Reposition(b, -width * 0.10f, 8), b);
             }
+            if (bangsEdge.PointCount == 0)
+                return;
+            bangs.AddPath(bangsEdge, false);
+            PointF last = bangs.GetLastPoint();
+            float firstX = ShellPoint(Math.Max(visibleFrom, FringePartings[0]), 26).X;
+            bangs.AddLine(last, new PointF(last.X, 5));
+            bangs.AddLine(last.X, 5, firstX, 5);
+            bangs.CloseFigure();
         }
 
         private static PointF Reposition(PointF point, float x, float y)
         {
             return new PointF(point.X + x, point.Y + y);
-        }
-
-        private static GraphicsPath CreateShade(float left, float middle, float right)
-        {
-            var path = new GraphicsPath();
-            path.AddBezier(13, left, 88, middle + 5, 216, middle + 11, 294, right);
-            path.AddLine(294, right, 294, 263);
-            path.AddLine(294, 263, 13, 263);
-            path.CloseFigure();
-            return path;
         }
 
         public void Dispose()
@@ -472,6 +487,8 @@ namespace ElizabethDesktopPet
             locks.Dispose();
             bangsEdge.Dispose();
             bangs.Dispose();
+            crownColor.Dispose();
+            crownShade.Dispose();
             highlight.Dispose();
             frontLimit.Dispose();
             capEdge.Dispose();
